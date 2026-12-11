@@ -126,7 +126,10 @@ export const run: RunFunction<ProcessingConfig> = async (context) => {
     if (formats.includes('pmtiles')) {
       await log.info('Generating the PMTiles file')
       const p = path.join(tmpDir, filename + '.pmtiles')
-      await runCommand('ogr2ogr', ['-if', 'GeoJSON', '-f', 'PMTiles', p, geojsonPath, '-nln', 'default'], { env: getOgrEnv() })
+      // GDAL defaults to MAXZOOM=5, too coarse for a map
+      const wantedMaxZoom = Number(processingConfig.pmtilesMaxZoom)
+      const maxZoom = Number.isInteger(wantedMaxZoom) ? Math.min(16, Math.max(0, wantedMaxZoom)) : 14
+      await runCommand('ogr2ogr', ['-if', 'GeoJSON', '-f', 'PMTiles', p, geojsonPath, '-nln', 'default', '-dsco', `MAXZOOM=${maxZoom}`], { env: getOgrEnv() })
       filePaths.push({ path: p, format: 'pmtiles' })
     }
     if (formats.includes('shp')) {

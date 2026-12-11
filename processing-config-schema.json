@@ -92,6 +92,16 @@
           },
           "default": ["csv"]
         },
+        "pmtilesMaxZoom": {
+          "type": "integer",
+          "title": "PMTiles maximum zoom",
+          "x-i18n-title": { "fr": "Zoom maximum des PMTiles" },
+          "description": "Highest zoom level generated in the PMTiles file, from 0 to 16 (only used when the pmtiles format is selected). Higher values give more detail but much larger files.",
+          "x-i18n-description": { "fr": "Niveau de zoom le plus élevé généré dans le fichier PMTiles, de 0 à 16 (utilisé uniquement quand le format pmtiles est sélectionné). Une valeur élevée donne plus de détail mais des fichiers beaucoup plus volumineux." },
+          "minimum": 0,
+          "maximum": 16,
+          "default": 14
+        },
         "filename": {
           "type": "string",
           "title": "File name (without extension)",

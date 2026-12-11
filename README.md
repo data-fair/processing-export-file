@@ -40,6 +40,7 @@ The `csv`, `parquet` and `xlsx` formats do not require any external binary.
 | --- | --- |
 | `fields` | Columns to include (all non-calculated columns by default) |
 | `format` | One or several formats among csv/parquet/xlsx/geojson/pmtiles/shp/gpkg |
+| `pmtilesMaxZoom` | Highest zoom level of the PMTiles file, 0–16 (default 14, pmtiles format only) |
 | `filename` | Output file name without extension (default `export`) |
 | `label` | Attachment label (default `Export`) |
 | `filters` | Optional filters (restrict to values, value range, exclude values) |

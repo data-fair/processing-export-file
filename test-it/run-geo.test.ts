@@ -60,6 +60,7 @@ describe('export-file — geo formats with nock', { skip: skipReason }, () => {
       dataset: { id: DATASET_ID, href: DATASET_HREF, title: dataset.title },
       fields: [{ key: 'name', type: 'string' }, { key: 'lat', type: 'number' }, { key: 'lng', type: 'number' }],
       format: ['geojson', 'pmtiles', 'shp', 'gpkg'],
+      pmtilesMaxZoom: 13,
       filename: 'export',
       label: 'Export'
     }
@@ -73,7 +74,10 @@ describe('export-file — geo formats with nock', { skip: skipReason }, () => {
     await exportFilePlugin.run(context)
 
     assert.ok(fs.existsSync(path.join(TMP, 'export.geojson')))
-    assert.ok(fs.existsSync(path.join(TMP, 'export.pmtiles')))
+    const pmtiles = fs.readFileSync(path.join(TMP, 'export.pmtiles'))
+    assert.equal(pmtiles.subarray(0, 7).toString(), 'PMTiles')
+    // PMTiles v3 header: min zoom at byte 100, max zoom at byte 101
+    assert.equal(pmtiles[101], 13, 'the configured max zoom must be written in the PMTiles header')
     assert.ok(fs.existsSync(path.join(TMP, 'export-shp.zip')))
     assert.ok(fs.existsSync(path.join(TMP, 'export.gpkg')))
     assert.ok(scope.isDone())
