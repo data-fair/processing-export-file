@@ -16,7 +16,8 @@ const TMP = 'data/tmp-run-geo'
 
 const hasBinary = (cmd: string) => spawnSync('which', [cmd], { stdio: 'ignore' }).status === 0
 const hasOgr2ogr = hasBinary('ogr2ogr')
-const skipReason = !hasOgr2ogr ? 'ogr2ogr not installed' : undefined
+const hasTippecanoe = hasBinary('tippecanoe')
+const skipReason = !hasOgr2ogr ? 'ogr2ogr not installed' : !hasTippecanoe ? 'tippecanoe not installed' : undefined
 
 describe('export-file — geo formats with nock', { skip: skipReason }, () => {
   before(() => {
@@ -61,6 +62,8 @@ describe('export-file — geo formats with nock', { skip: skipReason }, () => {
       fields: [{ key: 'name', type: 'string' }, { key: 'lat', type: 'number' }, { key: 'lng', type: 'number' }],
       format: ['geojson', 'pmtiles', 'shp', 'gpkg'],
       pmtilesMaxZoom: 13,
+      pmtilesMaxTileSize: 500,
+      pmtilesSimplification: 1,
       filename: 'export',
       label: 'Export'
     }

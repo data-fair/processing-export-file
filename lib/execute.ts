@@ -20,6 +20,15 @@ export const safeFilename = (filename: string | undefined): string => {
   return (base && base !== '.' && base !== '..') ? base : 'export'
 }
 
+/** tippecanoe logs one `tile z/x/y size is N with detail D, >LIMIT` line per retry */
+export const countTilesExceedingMaxSize = (stderr: string): number => {
+  const tiles = new Set<string>()
+  for (const match of stderr.matchAll(/tile (\d+\/\d+\/\d+) size is \d+ with detail \d+, >\d+/g)) {
+    tiles.add(match[1])
+  }
+  return tiles.size
+}
+
 export const run: RunFunction<ProcessingConfig> = async (context) => {
   shouldBeStopped = false
   const { processingConfig, tmpDir, axios, log } = context
@@ -126,10 +135,34 @@ export const run: RunFunction<ProcessingConfig> = async (context) => {
     if (formats.includes('pmtiles')) {
       await log.info('Generating the PMTiles file')
       const p = path.join(tmpDir, filename + '.pmtiles')
+      const mbtilesPath = path.join(tmpDir, filename + '.mbtiles')
       // GDAL defaults to MAXZOOM=5, too coarse for a map
       const wantedMaxZoom = Number(processingConfig.pmtilesMaxZoom)
       const maxZoom = Number.isInteger(wantedMaxZoom) ? Math.min(16, Math.max(0, wantedMaxZoom)) : 14
-      await runCommand('ogr2ogr', ['-if', 'GeoJSON', '-f', 'PMTiles', p, geojsonPath, '-nln', 'default', '-dsco', `MAXZOOM=${maxZoom}`], { env: getOgrEnv() })
+      // tippecanoe thins dense low zooms evenly, unlike GDAL which recodes whole tiles
+      const wantedMaxTileSize = Number(processingConfig.pmtilesMaxTileSize)
+      const maxTileSize = Number.isInteger(wantedMaxTileSize) ? Math.min(10240, Math.max(100, wantedMaxTileSize)) : 500
+      const wantedSimplification = Number(processingConfig.pmtilesSimplification)
+      const simplification = Number.isInteger(wantedSimplification) ? Math.min(10, Math.max(0, wantedSimplification)) : 1
+      const { stderr } = await runCommand('tippecanoe', [
+        '-o', mbtilesPath,
+        '-l', 'default',
+        '-z', String(maxZoom),
+        '-Z', '0',
+        `--maximum-tile-bytes=${maxTileSize * 1000}`,
+        `--simplification=${simplification}`,
+        '--simplify-only-low-zooms',
+        '--drop-densest-as-needed',
+        '--no-progress-indicator',
+        '--force',
+        geojsonPath
+      ], { env: getOgrEnv() })
+      const exceededTiles = countTilesExceedingMaxSize(stderr)
+      if (exceededTiles) {
+        await log.warning(`${exceededTiles} tuile(s) PMTiles ont dépassé la taille maximale configurée (${maxTileSize} Ko) : des entités ont été supprimées dans les zones les plus denses. Pour alléger les tuiles, augmentez la « Simplification des PMTiles », exportez moins de « Colonnes du jeu de données », ou augmentez la « Taille maximale d'une tuile PMTiles » pour accepter des tuiles plus lourdes.`)
+      }
+      await runCommand('ogr2ogr', ['-f', 'PMTiles', p, mbtilesPath], { env: getOgrEnv() })
+      await fsp.rm(mbtilesPath, { force: true })
       filePaths.push({ path: p, format: 'pmtiles' })
     }
     if (formats.includes('shp')) {

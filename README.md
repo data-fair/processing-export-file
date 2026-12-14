@@ -7,7 +7,8 @@
 - **Multi-format** — generates several formats at once from a single pass (csv, parquet, xlsx, geojson, pmtiles, shp, gpkg).
 - **Filters** — restricts the export to a subset of lines with `in`, `interval` or `out` filters (translated into a `qs` query via `filters2qs`).
 - **Column selection** — exports every non-calculated column by default, or a user-defined subset.
-- **Geographic support** — automatically detects the `latitude`, `longitude`, `geometry` or `latLon` concepts and generates geographic formats through an intermediate OGR VRT layer.
+- **Geographic support** — automatically detects the `latitude`, `longitude`, `geometry` or `latLon` concepts and generates geographic formats through an intermediate OGR VRT layer. PMTiles is built from the resulting GeoJSON with tippecanoe, which thins dense low zooms evenly instead of dropping whole tile areas.
+- **Configurable PMTiles** — the maximum zoom, the maximum tile size and the simplification are adjustable. When a tile exceeds the size limit, features are dropped from its densest areas and a warning is logged with tuning advice.
 - **Streamed pagination** — reads the dataset in pages of 10 000 lines with proper backpressure, no full in-memory buffering.
   Pages are fetched as CSV when every exported column has a simple type (string, integer, number, boolean): data-fair throttles `/lines` on the bytes it sends and a CSV page is about 3 times smaller than JSON. Other columns (geoshape, untyped) keep the JSON transport.
 - **Compressed Parquet** — columns are compressed with ZSTD (about 5 times smaller).
@@ -16,11 +17,12 @@
 
 ## System requirements
 
-Geographic formats all rely on a single external binary:
+Geographic formats rely on external binaries:
 
-| Format | Required binary |
+| Format | Required binaries |
 | --- | --- |
-| `geojson`, `shp`, `gpkg`, `pmtiles` | `ogr2ogr` (package `gdal-bin` on Debian/Ubuntu, GDAL ≥ 3.8 for `pmtiles`) |
+| `geojson`, `shp`, `gpkg` | `ogr2ogr` (package `gdal-bin` on Debian/Ubuntu) |
+| `pmtiles` | `tippecanoe` (≥ 1.36) and `ogr2ogr` with PMTiles write support (`gdal-bin`, tested with GDAL 3.10) |
 
 If a geographic format is requested without the matching binary available, the plugin emits an explicit error log.
 
@@ -41,6 +43,8 @@ The `csv`, `parquet` and `xlsx` formats do not require any external binary.
 | `fields` | Columns to include (all non-calculated columns by default) |
 | `format` | One or several formats among csv/parquet/xlsx/geojson/pmtiles/shp/gpkg |
 | `pmtilesMaxZoom` | Highest zoom level of the PMTiles file, 0–16 (default 14, pmtiles format only) |
+| `pmtilesMaxTileSize` | Maximum PMTiles tile size in KB, 100–10240 (default 500, pmtiles format only). Above it, the least important features are dropped from the densest areas |
+| `pmtilesSimplification` | Simplification multiplier for polygon outlines, 0–10 (default 1, pmtiles format only); only low zooms are simplified |
 | `filename` | Output file name without extension (default `export`) |
 | `label` | Attachment label (default `Export`) |
 | `filters` | Optional filters (restrict to values, value range, exclude values) |

@@ -103,6 +103,46 @@
           "default": 14,
           "layout": { "if": "parent.data.format?.includes('pmtiles')" }
         },
+        "pmtilesMaxTileSize": {
+          "type": "integer",
+          "title": "PMTiles maximum tile size (KB)",
+          "x-i18n-title": { "fr": "Taille maximale d'une tuile PMTiles (Ko)" },
+          "description": "Maximum size of a PMTiles tile in KB, from 100 to 10240 (only used when the pmtiles format is selected). Above this size, the least important features are dropped from the densest areas. Higher values keep more detail but make tiles heavier.",
+          "x-i18n-description": { "fr": "Taille maximale d'une tuile PMTiles en Ko, de 100 à 10240 (utilisé uniquement quand le format pmtiles est sélectionné). Au-delà, les entités les moins importantes sont supprimées dans les zones les plus denses. Une valeur élevée conserve plus de détail mais alourdit les tuiles." },
+          "minimum": 100,
+          "maximum": 10240,
+          "default": 500,
+          "layout": {
+            "comp": "slider",
+            "step": 100,
+            "label": "",
+            "slots": {
+              "before": "PMTiles maximum tile size (KB)",
+              "x-i18n-before": { "fr": "Taille maximale d'une tuile PMTiles (Ko)" }
+            },
+            "props": { "showTicks": false, "thumbLabel": true }
+          }
+        },
+        "pmtilesSimplification": {
+          "type": "integer",
+          "title": "PMTiles simplification",
+          "x-i18n-title": { "fr": "Simplification des PMTiles" },
+          "description": "Simplification multiplier for polygon outlines, from 0 to 10 (only used when the pmtiles format is selected). 0 disables it, 1 is the tippecanoe default. Higher values lighten low-zoom tiles but smooth the boundaries; the highest zoom level keeps its full detail.",
+          "x-i18n-description": { "fr": "Multiplicateur de simplification des contours, de 0 à 10 (utilisé uniquement quand le format pmtiles est sélectionné). 0 la désactive, 1 est la valeur par défaut de tippecanoe. Une valeur élevée allège les tuiles des zooms faibles mais lisse les contours ; le zoom le plus élevé conserve toute sa précision." },
+          "minimum": 0,
+          "maximum": 10,
+          "default": 1,
+          "layout": {
+            "comp": "slider",
+            "step": 1,
+            "label": "",
+            "slots": {
+              "before": "PMTiles simplification",
+              "x-i18n-before": { "fr": "Simplification des PMTiles" }
+            },
+            "props": { "showTicks": "always", "thumbLabel": true }
+          }
+        },
         "filename": {
           "type": "string",
           "title": "File name (without extension)",
