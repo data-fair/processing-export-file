@@ -10,7 +10,7 @@
 - **Geographic support** — automatically detects the `latitude`, `longitude`, `geometry` or `latLon` concepts and generates geographic formats through an intermediate OGR VRT layer. PMTiles is built from the resulting GeoJSON with tippecanoe, which thins dense low zooms evenly instead of dropping whole tile areas.
 - **Configurable PMTiles** — the maximum zoom, the maximum tile size and the simplification are adjustable. When a tile exceeds the size limit, features are dropped from its densest areas and a warning is logged with tuning advice.
 - **Streamed pagination** — reads the dataset in pages of 10 000 lines with proper backpressure, no full in-memory buffering.
-  Pages are fetched as CSV when every exported column has a simple type (string, integer, number, boolean): data-fair throttles `/lines` on the bytes it sends and a CSV page is about 3 times smaller than JSON. Other columns (geoshape, untyped) keep the JSON transport.
+  Pages are fetched as `format=compact-json`: data-fair throttles `/lines` on the bytes it sends, and compact-json names the columns once instead of on every line while keeping the JSON types (objects included). A data-fair without compact-json answers the plain JSON envelope, which is read as well.
 - **Compressed Parquet** — columns are compressed with ZSTD (about 5 times smaller).
 - **Attachment upload** — uploads each produced file on `/metadata-attachments` and patches the dataset attachments.
 - **Graceful stop** — aborts cleanly between two pages when the platform requests a stop.

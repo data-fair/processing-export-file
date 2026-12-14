@@ -40,7 +40,6 @@ describe('export-file — graceful stop', () => {
 
     nock(DATA_FAIR)
       .get(`/api/v1/datasets/${DATASET_ID}`).reply(200, dataset)
-      .get(`/api/v1/datasets/${DATASET_ID}/lines`).query((q: any) => q.size === '0').reply(200, { total: 10, results: [] })
       .get(`/api/v1/datasets/${DATASET_ID}/lines`).query(isPage).reply(linesPage(linesPage1))
       .get(`/api/v1/datasets/${DATASET_ID}/lines`).query(isPage).delay(500).reply(linesPage({
         total: 10, results: [{ name: 'b' }]

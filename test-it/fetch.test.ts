@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { describe, it } from 'node:test'
 import { Writable } from 'node:stream'
-import { canFetchCsv, fetchAndWriteData, parseCsvPage } from '../lib/fetch.ts'
+import { fetchAndWriteData, pageResults } from '../lib/fetch.ts'
 
 const log: any = { task: async () => {}, progress: async () => {} }
 
@@ -40,19 +40,21 @@ describe('fetchAndWriteData', () => {
     assert.equal(urls.length, 1)
   })
 
-  it('downloads typed fields as CSV pages and follows the Link header', async () => {
+  it('downloads compact-json pages and follows the next link', async () => {
     const urls: string[] = []
-    const axios: any = async (url: string, config?: any) => {
+    const axios: any = async (url: string) => {
       urls.push(url)
-      if (new URL(url).searchParams.get('size') === '0') return { data: { total: 3 } }
-      assert.equal(config?.responseType, 'text')
-      if (urls.filter(u => u.includes('format=csv')).length === 1) {
+      if (urls.length === 1) {
         return {
-          headers: { link: `<${datasetHref}/lines?size=10000&format=csv&header=false&after=2>; rel="next"` },
-          data: '\ufeff"a ""quoted"", text",1.5,42,1\n"",,,0\n'
+          data: {
+            total: 3,
+            columns: ['s', 'n', 'i', 'b'],
+            rows: [['a "quoted", text', 1.5, 42, true], ['', null, null, false]],
+            next: `${datasetHref}/lines?size=10000&format=compact-json&after=2`
+          }
         }
       }
-      return { headers: {}, data: '\ufeff"last",-3,,\n' }
+      return { data: { columns: ['s', 'n', 'i', 'b'], rows: [['last', -3, null, null]] } }
     }
     const { lines, writeStream } = collector()
     await fetchAndWriteData({ datasetHref, fields: typedFields, filters: undefined, geomField: undefined, axios, log, writeStreams: [writeStream], isStopped: () => false })
@@ -61,21 +63,22 @@ describe('fetchAndWriteData', () => {
       { s: '', n: undefined, i: undefined, b: false },
       { s: 'last', n: -3, i: undefined, b: undefined }
     ])
-    const first = new URL(urls[1])
-    assert.equal(first.searchParams.get('format'), 'csv')
-    assert.equal(first.searchParams.get('header'), 'false')
+    const first = new URL(urls[0])
+    assert.equal(first.searchParams.get('format'), 'compact-json')
     assert.equal(first.searchParams.get('select'), 's,n,i,b')
-    assert.ok(urls[2].includes('after=2'))
+    assert.equal(urls.length, 2)
+    assert.ok(urls[1].includes('after=2'))
   })
 
-  it('keeps the JSON transport for untyped fields and geoshapes', () => {
-    assert.equal(canFetchCsv(typedFields), true)
-    assert.equal(canFetchCsv([]), false)
-    assert.equal(canFetchCsv([{ key: 'g' }]), false)
-    assert.equal(canFetchCsv([{ key: '_geoshape', type: 'string' }]), false)
+  it('keeps the object values of a compact-json page', () => {
+    assert.deepEqual(pageResults({ columns: ['g'], rows: [[{ type: 'Point', coordinates: [1, 2] }]] }), [{ g: { type: 'Point', coordinates: [1, 2] } }])
   })
 
-  it('parses a CSV page without header', () => {
-    assert.deepEqual(parseCsvPage('"x",2\n', [{ key: 'a', type: 'string' }, { key: 'b', type: 'integer' }]), [{ a: 'x', b: 2 }])
+  it('reads the plain JSON envelope of a data-fair without compact-json', () => {
+    assert.deepEqual(pageResults({ total: 1, results: [{ a: 1 }] }), [{ a: 1 }])
+  })
+
+  it('fails on a page that is not valid JSON', () => {
+    assert.throws(() => pageResults('{"total":3,"columns":\n["a"],"rows":[\n[1],\n'), /not valid JSON/)
   })
 })
