@@ -104,7 +104,7 @@ export async function fetchAndWriteData (opts: FetchAndWriteOpts): Promise<void>
         }
       }
       count += results.length
-      await log.progress('Downloading the dataset lines', count, total)
+      await log.progress('Downloading the dataset lines', count, total ?? count)
     }
   } finally {
     for (const writeStream of writeStreams) writeStream.end()

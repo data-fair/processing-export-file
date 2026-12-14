@@ -100,7 +100,8 @@
           "x-i18n-description": { "fr": "Niveau de zoom le plus élevé généré dans le fichier PMTiles, de 0 à 16 (utilisé uniquement quand le format pmtiles est sélectionné). Une valeur élevée donne plus de détail mais des fichiers beaucoup plus volumineux." },
           "minimum": 0,
           "maximum": 16,
-          "default": 14
+          "default": 14,
+          "layout": { "if": "parent.data.format?.includes('pmtiles')" }
         },
         "filename": {
           "type": "string",
