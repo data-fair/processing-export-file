@@ -51,7 +51,6 @@ describe('export-file — geo formats with nock', { skip: skipReason }, () => {
 
     const scope = nock(DATA_FAIR)
       .get(`/api/v1/datasets/${DATASET_ID}`).reply(200, dataset)
-      .get(`/api/v1/datasets/${DATASET_ID}/lines`).query((q: any) => q.size === '0').reply(200, { total: 2, results: [] })
       .get(`/api/v1/datasets/${DATASET_ID}/lines`).query(isPage).reply(linesPage(lines))
       .post(`/api/v1/datasets/${DATASET_ID}/metadata-attachments`).times(4)
       .reply(200, { name: 'export.geojson', size: 100 })

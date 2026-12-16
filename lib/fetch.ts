@@ -1,6 +1,5 @@
 import type { AxiosInstance } from 'axios'
 import type { Writable } from 'node:stream'
-import { parse as csvParse } from 'csv-parse/sync'
 import type { LogFunctions } from '@data-fair/lib-common-types/processings.js'
 import { transformLine, type Field, type GeomField } from './transforms.ts'
 
@@ -34,66 +33,42 @@ export async function countLines (datasetHref: string, filters: any[] | undefine
   return data.total
 }
 
-const csvTypes = new Set(['string', 'integer', 'number', 'boolean'])
-
 /**
- * data-fair throttles /lines on the bytes it sends, and a JSON page repeats every column name on
- * every line: the same page is about 3 times smaller as CSV. The CSV of data-fair writes strings
- * quoted, booleans as 1/0 and null as an unquoted empty cell, so the typed values can be rebuilt.
- * Objects (geoshape) are flattened differently in both formats, they keep the JSON transport.
+ * data-fair throttles /lines on the bytes it sends, and a JSON page repeats every column name on every
+ * line: compact-json names the columns once and keeps the JSON types (objects included).
+ * Contract: https://github.com/data-fair/data-fair/blob/master/docs/architecture/compact-json.md
  */
-export const canFetchCsv = (fields: Field[]): boolean =>
-  fields.length > 0 && fields.every(f => !!f.type && csvTypes.has(f.type) && !f.key.startsWith('_geoshape'))
-
-/** Lines of a CSV page of /lines (header=false), typed like the JSON transport returns them. */
-export const parseCsvPage = (text: string, fields: Field[]): Record<string, any>[] => {
-  const types = fields.map(f => f.type)
-  return csvParse(text, {
-    bom: true,
-    columns: fields.map(f => f.key),
-    cast: (value, context) => {
-      // a null value is an unquoted empty cell, an empty string is quoted
-      if (value === '' && !context.quoting) return undefined
-      const type = types[context.index]
-      if (type === 'integer' || type === 'number') return Number(value)
-      if (type === 'boolean') return value === '1'
-      return value
-    }
+export const pageResults = (doc: any): Record<string, any>[] => {
+  // axios keeps a body that is not valid JSON as text, a cut page must not pass for an empty one
+  if (typeof doc !== 'object' || doc === null) throw new Error('A page of the dataset lines is not valid JSON, it was probably cut by a server error')
+  // a data-fair without compact-json ignores the format and answers the plain JSON envelope
+  if (!doc.rows) return doc.results
+  const columns: string[] = doc.columns
+  return doc.rows.map((values: any[]) => {
+    const line: Record<string, any> = {}
+    for (let i = 0; i < columns.length; i++) line[columns[i]] = values[i]
+    return line
   })
 }
-
-const nextFromLinkHeader = (link: string | undefined): string | undefined =>
-  link?.match(/<([^>]+)>\s*;\s*rel="?next"?/)?.[1]
 
 export async function fetchAndWriteData (opts: FetchAndWriteOpts): Promise<void> {
   const { datasetHref, fields, filters, geomField, axios, log, writeStreams, isStopped, pageSize = 10000 } = opts
 
-  const csv = canFetchCsv(fields)
   const urlObj = await buildLinesUrl(datasetHref, fields, filters, pageSize)
-  if (csv) {
-    urlObj.searchParams.set('format', 'csv')
-    urlObj.searchParams.set('header', 'false')
-  }
+  urlObj.searchParams.set('format', 'compact-json')
   let url: string | undefined = urlObj.href
 
   await log.task('Downloading the dataset lines')
-  // the CSV pages carry no total, and the JSON ones only on the first page
-  let total = csv ? await countLines(datasetHref, filters, axios) : undefined
+  let total: number | undefined
   let count = 0
 
   try {
     while (url) {
       if (isStopped()) return
-      const res = csv ? await axios(url, { responseType: 'text' }) : await axios(url)
-      let results: Record<string, any>[]
-      if (csv) {
-        results = parseCsvPage(res.data, fields)
-        url = nextFromLinkHeader(res.headers?.link)
-      } else {
-        results = res.data.results
-        url = res.data.next
-        total ??= res.data.total
-      }
+      const { data }: { data: any } = await axios(url)
+      const results = pageResults(data)
+      url = data.next
+      total ??= data.total
       // the next link comes from the response, only follow it on the dataset's own origin
       if (url && new URL(url).origin !== urlObj.origin) throw new Error(`The next page link ${url} is not on the origin of the dataset (${urlObj.origin}), it is not followed`)
       for (const line of results) {

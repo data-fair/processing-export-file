@@ -50,8 +50,8 @@ describe('export-file — run with nock', () => {
 
     const scope = nock(DATA_FAIR)
       .get(`/api/v1/datasets/${DATASET_ID}`).reply(200, dataset)
-      // counted once for the xlsx row limit, once for the progress of the CSV transport
-      .get(`/api/v1/datasets/${DATASET_ID}/lines`).query((q: any) => q.size === '0').times(2)
+      // counted for the xlsx row limit
+      .get(`/api/v1/datasets/${DATASET_ID}/lines`).query((q: any) => q.size === '0')
       .reply(200, { total: 3, results: [] })
       .get(`/api/v1/datasets/${DATASET_ID}/lines`).query(isPage).reply(linesPage(linesPage1))
       .get(`/api/v1/datasets/${DATASET_ID}/lines`).query(isPage).reply(linesPage(linesPage2))
@@ -100,7 +100,7 @@ describe('export-file — run with nock', () => {
 
     const scope = nock(DATA_FAIR)
       .get(`/api/v1/datasets/${datasetId}`).reply(200, dataset)
-      .get(`/api/v1/datasets/${datasetId}/lines`).query((q: any) => q.size === '0').times(2)
+      .get(`/api/v1/datasets/${datasetId}/lines`).query((q: any) => q.size === '0')
       .reply(200, { total: 2000000, results: [] })
       .get(`/api/v1/datasets/${datasetId}/lines`).query(isPage)
       .reply(linesPage({ total: 2000000, results: [{ name: 'alice' }] }))
